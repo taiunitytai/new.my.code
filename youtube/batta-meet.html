@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ビデオ通話 - Large Video Mode</title>
+
+<style>
+*{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  font-family:sans-serif;
+  color:white;
+  overflow:hidden;
+  position:relative;
+}
+
+/* 背景画像（反転） */
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  background-image:url("novaskin-wallpaper-reading.jpeg");
+  background-size:cover;
+  background-position:center;
+  background-attachment:fixed;
+  transform:scaleX(-1);
+  z-index:-2;
+}
+
+/* 暗くする */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.45);
+  z-index:-1;
+}
+
+/* 全体コンテナ */
+.container{
+  display:flex;
+  height:100vh;
+  padding:15px;
+  gap:15px;
+}
+
+/* 【左側】ビデオ通話メインエリア（さらに広く確保） */
+.left-video-area{
+  flex:1; /* 右側が固定幅になったため、残りのスペースをすべて贅沢に使います */
+  background:rgba(0,0,0,0.45);
+  border-radius:20px;
+  backdrop-filter:blur(8px);
+  display:flex;
+  flex-direction:column;
+  padding:20px;
+  gap:15px;
+  overflow:hidden;
+}
+
+.video-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+  padding-bottom:10px;
+}
+
+.video-header h2{
+  margin:0;
+  color:#ffd54a;
+}
+
+/* ビデオ表示のコンテナ */
+.video-grid {
+  flex:1;
+  display:flex;
+  gap:15px;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:0;
+}
+
+/* 各ビデオのラッパー（16:9比率を維持して最大化） */
+.video-wrapper {
+  flex:1;
+  width:100%;
+  max-width:650px; /* 横幅の上限を上げてより大きく表示 */
+  aspect-ratio:16 / 9;
+  position:relative;
+  background:black;
+  border-radius:15px;
+  overflow:hidden;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+}
+
+video {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.video-label {
+  position:absolute;
+  bottom:10px;
+  left:10px;
+  background:rgba(0,0,0,0.6);
+  padding:5px 10px;
+  border-radius:8px;
+  font-size:12px;
+  z-index:10;
+}
+
+/* 通話コントロールボタン群 */
+.call-controls {
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  padding-top:10px;
+}
+
+/* 【右側】サイドバー（★280pxにスリム化） */
+.right-sidebar{
+  width:280px; 
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  max-height:calc(100vh - 30px);
+}
+
+/* パネルの基本スタイル */
+.panel{
+  background:rgba(0,0,0,0.45);
+  border-radius:15px;
+  backdrop-filter:blur(8px);
+  padding:12px;
+  flex-shrink:0;
+}
+
+.panel h3{
+  margin:0 0 8px 0;
+  color:#ffd54a;
+  font-size:14px;
+}
+
+/* 【右側内】チャット専用のパネル */
+.chat-panel {
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+/* チャットログ表示エリア */
+#chat{
+  flex:1;
+  overflow-y:auto;
+  padding-right:3px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-bottom:8px;
+}
+
+/* メッセージの泡 */
+.msg{
+  background:rgba(255,255,255,0.08);
+  padding:8px 10px;
+  border-radius:10px;
+  word-break:break-word;
+  backdrop-filter:blur(5px);
+  font-size:13px; /* 少しフォントを小さくしてスリム幅に対応 */
+}
+
+/* チャット入力欄 */
+.input-area{
+  display:flex;
+  gap:6px;
+  border-top:1px solid rgba(255,255,255,0.1);
+  padding-top:8px;
+}
+
+input{
+  flex:1;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:rgba(255,255,255,0.1);
+  color:white;
+  font-size:13px;
+}
+
+input::placeholder{
+  color:rgba(255,255,255,0.5);
+}
+
+.panel input[type="file"]{
+  width:100%;
+  padding:6px;
+  cursor:pointer;
+  margin-bottom:6px;
+  font-size:12px;
+}
+
+button{
+  border:none;
+  border-radius:10px;
+  padding:10px 14px;
+  background:#ffcc00;
+  font-weight:bold;
+  cursor:pointer;
+  font-size:13px;
+  transition:background 0.3s;
+}
+
+button:hover{
+  background:#ffd633;
+}
+
+.btn-full {
+  width:100%;
+}
+
+.btn-hangup {
+  background:#ff4a4a;
+  color:white;
+}
+.btn-hangup:hover {
+  background:#ff6666;
+}
+
+/* ユーザー一覧 */
+#users{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  max-height:70px;
+  overflow-y:auto;
+}
+
+#users div{
+  padding:5px 8px;
+  background:rgba(255,255,255,0.08);
+  border-radius:6px;
+  font-size:12px;
+}
+
+/* 送信された画像 */
+.chat-image{
+  max-width:100%;
+  border-radius:10px;
+  margin-top:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="left-video-area">
+    <div class="video-header">
+      <h2>Batta-Meet</h2>
+      <div>あなたの名前: <span id="myid" style="color:#ffd54a; font-weight:bold;">自分</span></div>
+    </div>
+
+    <div class="video-grid">
+      <div class="video-wrapper">
+        <video id="myvideo" autoplay muted playsinline></video>
+        <div class="video-label" id="myvideo-label">自分</div>
+      </div>
+      <div class="video-wrapper">
+        <video id="remotevideo" autoplay playsinline></video>
+        <div class="video-label" id="remotevideo-label">相手</div>
+      </div>
+    </div>
+
+    <div class="call-controls">
+      <button onclick="startCall()">通話開始</button>
+      <button onclick="endCall()" class="btn-hangup">通話終了</button>
+    </div>
+  </div>
+
+  <div class="right-sidebar">
+    
+    <div class="panel">
+      <h3>接続状態</h3>
+      <div id="connection-status" style="font-size: 13px; color: #ffd54a;">接続確認中...</div>
+    </div>
+
+    <div class="panel chat-panel">
+      <h3>チャット</h3>
+      <div id="chat"></div>
+      <div class="input-area">
+        <input id="msg" placeholder="メッセージ...">
+        <button onclick="sendMessage()">送信</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>画像送信</h3>
+      <input type="file" id="file" accept="image/*">
+      <button onclick="sendImage()" class="btn-full">画像を送信</button>
+    </div>
+
+    <div class="panel">
+      <h3>接続中のユーザー</h3>
+      <div id="users"></div>
+    </div>
+
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+
+// 表示用の定数設定
+const DISPLAY_MYSELF = "自分";
+const DISPLAY_OPPONENT = "相手";
+
+let conns = [];
+let currentCall = null;
+let localStream = null;
+let isConnecting = false;
+
+// URLに「?room=join」がなければ自分がメインの「ホスト」になる
+const isHost = !window.location.search.includes("room=join");
+
+// 内部システム用の識別子（固定の接続キーワード）
+const targetHostId = "bananachat_main_host";
+const myid = isHost ? targetHostId : "bananachat_guest_" + Math.floor(Math.random() * 100000);
+
+// Peerの初期化
+const peer = new Peer(myid);
+
+peer.on("open", id => {
+  document.getElementById("myid").innerText = DISPLAY_MYSELF;
+  document.getElementById("myvideo-label").innerText = `${DISPLAY_MYSELF}`;
+  document.getElementById("remotevideo-label").innerText = `${DISPLAY_OPPONENT}`;
+  updateUsers();
+  
+  if (!isHost) {
+    setInterval(checkAndReconnect, 1000); // 1秒ごとに自動再接続チェック
+  } else {
+    updateStatusUI(false);
+  }
+});
+
+// エラーハンドリング
+peer.on("error", err => {
+  if (err.type !== "peer-not-found" && err.type !== "unavailable-id") {
+    addMessage("通信エラーが発生しました");
+  }
+  if (err.type === "unavailable-id" && isHost) {
+    alert("すでにメインの接続が開始されているため、参加者モードとしてページをリロードします。");
+    window.location.href = window.location.pathname + "?room=join";
+  }
+  console.error("PeerJS Error:", err);
+});
+
+// データ接続のイベント登録
+function setupConnectionEvents(conn) {
+  if (conns.find(c => c.peer === conn.peer)) return;
+
+  conns.push(conn);
+  updateUsers();
+  updateStatusUI(true);
+  addMessage(DISPLAY_OPPONENT + " と接続しました");
+
+  conn.on("data", data => {
+    if (typeof data === "string" && data.startsWith("data:image")) {
+      addImage(DISPLAY_OPPONENT, data);
+    } else {
+      addMessage(DISPLAY_OPPONENT + ": " + data);
+    }
+  });
+
+  conn.on("close", () => {
+    addMessage(DISPLAY_OPPONENT + " が切断しました");
+    conns = conns.filter(c => c.peer !== conn.peer);
+    updateUsers();
+    updateStatusUI(false);
+  });
+}
+
+// 相手からの接続をキャッチ
+peer.on("connection", conn => {
+  setupConnectionEvents(conn);
+});
+
+// 常時接続維持ループ
+function checkAndReconnect() {
+  const hasActiveConnection = conns.some(c => c.open);
+  if (hasActiveConnection) {
+    updateStatusUI(true);
+    return;
+  }
+  if (isConnecting) return;
+
+  isConnecting = true;
+  updateStatusUI(false);
+
+  const conn = peer.connect(targetHostId);
+
+  conn.on("open", () => {
+    isConnecting = false;
+    setupConnectionEvents(conn);
+  });
+
+  conn.on("error", () => {
+    isConnecting = false;
+  });
+
+  setTimeout(() => {
+    if (!conn.open) {
+      conn.close();
+      isConnecting = false;
+    }
+  }, 1000);
+}
+
+function updateStatusUI(isConnected) {
+  const statusEl = document.getElementById("connection-status");
+  if (isConnected) {
+    statusEl.innerText = `● ${DISPLAY_OPPONENT} と接続中`;
+    statusEl.style.color = "#00ffcc";
+  } else {
+    if (isHost) {
+      statusEl.innerText = `○ ${DISPLAY_OPPONENT} を待機中...`;
+    } else {
+      statusEl.innerText = `○ ${DISPLAY_OPPONENT} を探索中...`;
+    }
+    statusEl.style.color = "#ffcc00";
+  }
+}
+
+// メッセージ送信
+function sendMessage(){
+  const msgInput = document.getElementById("msg");
+  const msg = msgInput.value.trim();
+  if (msg === "") return;
+
+  conns.forEach(c => {
+    if(c.open) c.send(msg);
+  });
+
+  addMessage(DISPLAY_MYSELF + ": " + msg);
+  msgInput.value = "";
+}
+
+document.getElementById("msg").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+function addMessage(text){
+  const div = document.createElement("div");
+  div.className = "msg";
+  div.innerText = text;
+  document.getElementById("chat").appendChild(div);
+  scrollBottom();
+}
+
+function scrollBottom(){
+  const chat = document.getElementById("chat");
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// 画像送信
+function sendImage(){
+  const fileInput = document.getElementById("file");
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    conns.forEach(c => {
+      if(c.open) c.send(reader.result);
+    });
+    addImage(DISPLAY_MYSELF, reader.result);
+    fileInput.value = "";
+  };
+  reader.readAsDataURL(file);
+}
+
+function addImage(user, src){
+  const div = document.createElement("div");
+  div.className = "msg";
+
+  const name = document.createElement("div");
+  name.innerText = user;
+  name.style.fontWeight = "bold";
+
+  const img = document.createElement("img");
+  img.src = src;
+  img.className = "chat-image";
+
+  div.appendChild(name);
+  div.appendChild(img);
+  document.getElementById("chat").appendChild(div);
+  
+  img.onload = scrollBottom;
+}
+
+// 通話処理
+function setupCallEvents(call) {
+  currentCall = call;
+  call.on("stream", remoteStream => {
+    document.getElementById("remotevideo").srcObject = remoteStream;
+  });
+  call.on("close", () => {
+    cleanUpCall();
+  });
+}
+
+function startCall(){
+  const activeConn = conns.find(c => c.open);
+  if (!activeConn) {
+    alert(`相手が接続されるまで通話は開始できません`);
+    return;
+  }
+
+  navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+    .then(stream => {
+      localStream = stream;
+      document.getElementById("myvideo").srcObject = stream;
+
+      const call = peer.call(activeConn.peer, stream);
+      addMessage("ビデオ通話を発信中...");
+      setupCallEvents(call);
+    })
+    .catch(err => {
+      console.error(err);
+      addMessage("カメラ・マイクの許可が得られませんでした");
+    });
+}
+
+peer.on("call", call => {
+  if (!confirm("ビデオ通話の着信です。応答しますか？")) {
+    call.close();
+    return;
+  }
+
+  navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+    .then(stream => {
+      localStream = stream;
+      document.getElementById("myvideo").srcObject = stream;
+      call.answer(stream);
+      addMessage("通話を開始しました");
+      setupCallEvents(call);
+    })
+    .catch(err => {
+      console.error(err);
+      addMessage("カメラ・マイクの起動に失敗しました");
+    });
+});
+
+function endCall(){
+  if (currentCall) {
+    currentCall.close();
+  }
+  cleanUpCall();
+}
+
+function cleanUpCall() {
+  currentCall = null;
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+  }
+  document.getElementById("myvideo").srcObject = null;
+  document.getElementById("remotevideo").srcObject = null;
+  addMessage("通話を終了しました");
+}
+
+function updateUsers(){
+  const usersContainer = document.getElementById("users");
+  usersContainer.innerHTML = "";
+
+  const me = document.createElement("div");
+  me.innerText = DISPLAY_MYSELF;
+  me.style.borderLeft = "3px solid #ffcc00";
+  usersContainer.appendChild(me);
+
+  conns.forEach(c => {
+    if (c.open) {
+      const div = document.createElement("div");
+      div.innerText = DISPLAY_OPPONENT;
+      usersContainer.appendChild(div);
+    }
+  });
+}
+</script>
+</body>
+</html>

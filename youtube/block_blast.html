@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BLOCK BLAST</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 50% 30%, #2a3b68 0%, #16203c 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    overflow: hidden;
+    color: #ffffff;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    max-height: 760px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 18px 0;
+  }
+  #header {
+    width: 340px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 6px;
+  }
+  .score-box {
+    display: flex;
+    flex-direction: column;
+  }
+  .score-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    color: #8ea4d2;
+  }
+  #best-score {
+    font-size: 20px;
+    font-weight: 900;
+    color: #ffd166;
+    text-shadow: 0 2px 6px rgba(255, 209, 102, 0.35);
+  }
+  #current-score {
+    font-size: 40px;
+    font-weight: 900;
+    line-height: 1;
+    text-align: center;
+    color: #ffffff;
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    transition: transform 0.1s;
+  }
+  #sound-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #sound-btn:active {
+    transform: scale(0.92);
+  }
+  canvas {
+    display: block;
+    width: 380px;
+    height: 620px;
+    max-width: 96vw;
+    max-height: 84vh;
+  }
+  /* ゲームオーバーモーダル */
+  #gameover-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(14, 21, 40, 0.88);
+    backdrop-filter: blur(6px);
+    z-index: 30;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  #gameover-overlay h1 {
+    font-size: 38px;
+    font-weight: 900;
+    margin: 0 0 8px 0;
+    letter-spacing: 2px;
+    background: linear-gradient(180deg, #ff758f 0%, #ff4d6d 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 10px rgba(255, 77, 109, 0.4));
+  }
+  #gameover-overlay .sub {
+    font-size: 14px;
+    color: #a3b8e0;
+    margin-bottom: 24px;
+    font-weight: 700;
+  }
+  .final-card {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1.5px solid rgba(255, 255, 255, 0.15);
+    border-radius: 20px;
+    padding: 20px 44px;
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .final-card .lbl {
+    font-size: 12px;
+    color: #8ea4d2;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+  }
+  .final-card .val {
+    font-size: 46px;
+    font-weight: 900;
+    color: #ffffff;
+    margin: 4px 0 12px 0;
+  }
+  .final-card .best-tag {
+    font-size: 13px;
+    color: #ffd166;
+    font-weight: 800;
+  }
+  #retry-btn {
+    background: linear-gradient(180deg, #4cc9f0 0%, #3a86ff 100%);
+    border: none;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    padding: 16px 48px;
+    border-radius: 30px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #1d4ed8, 0 12px 24px rgba(58, 134, 255, 0.45);
+    transition: transform 0.1s;
+  }
+  #retry-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #1d4ed8, 0 6px 12px rgba(58, 134, 255, 0.45);
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="header">
+    <div class="score-box">
+      <span class="score-label">👑 BEST</span>
+      <span id="best-score">0</span>
+    </div>
+    <div id="current-score">0</div>
+    <button id="sound-btn" title="サウンド切替">🔊</button>
+  </div>
+
+  <canvas id="gameCanvas" width="380" height="620"></canvas>
+
+  <div id="gameover-overlay">
+    <h1>NO MOVES!</h1>
+    <div class="sub">ブロックを置ける場所がありません</div>
+    <div class="final-card">
+      <div class="lbl">FINAL SCORE</div>
+      <div class="val" id="final-score-val">0</div>
+      <div class="best-tag" id="new-best-tag">👑 BEST: 0</div>
+    </div>
+    <button id="retry-btn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const currentScoreEl = document.getElementById('current-score');
+const bestScoreEl = document.getElementById('best-score');
+const gameoverOverlay = document.getElementById('gameover-overlay');
+const finalScoreVal = document.getElementById('final-score-val');
+const newBestTag = document.getElementById('new-best-tag');
+const retryBtn = document.getElementById('retry-btn');
+const soundBtn = document.getElementById('sound-btn');
+
+// ==========================================
+// 1. サウンドエンジン (Web Audio API 効果音)
+// ==========================================
+let soundEnabled = true;
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+soundBtn.onclick = () => {
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+};
+
+function playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+  if (!soundEnabled) return;
+  initAudio();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  if (slideFreq) {
+    osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+  }
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playPickupSound() {
+  playTone(440, 'sine', 0.08, 0.12, 620);
+}
+
+function playPlaceSound() {
+  playTone(220, 'triangle', 0.1, 0.18, 130);
+}
+
+function playClearSound(lines, combo) {
+  const baseNotes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+  const noteIdx = Math.min(combo - 1, baseNotes.length - 1);
+  const root = baseNotes[Math.max(0, noteIdx)];
+  playTone(root, 'triangle', 0.25, 0.22);
+  setTimeout(() => playTone(root * 1.25, 'sine', 0.28, 0.18), 55);
+  if (lines >= 2 || combo >= 2) {
+    setTimeout(() => playTone(root * 1.5, 'sine', 0.35, 0.2), 110);
+  }
+}
+
+function playGameOverSound() {
+  playTone(300, 'sawtooth', 0.25, 0.15, 220);
+  setTimeout(() => playTone(220, 'sawtooth', 0.4, 0.15, 130), 200);
+}
+
+// ==========================================
+// 2. ゲーム定数・カラーパレット（本家風宝石ブロック）
+// ==========================================
+const GRID_SIZE = 8;
+const BOARD_X = 22;
+const BOARD_Y = 24;
+const CELL_SIZE = 42;
+const BOARD_PX = GRID_SIZE * CELL_SIZE; // 336px
+const TRAY_Y = 475;
+
+const BLOCK_THEMES = [
+  { name: 'red',    main: '#ff4d6d', top: '#ff8fa3', bottom: '#c9184a', side: '#e01e37' },
+  { name: 'orange', main: '#ff9e00', top: '#ffd166', bottom: '#cc5803', side: '#e85d04' },
+  { name: 'yellow', main: '#ffd60a', top: '#fff3b0', bottom: '#cca000', side: '#e6b800' },
+  { name: 'green',  main: '#06d6a0', top: '#72efdd', bottom: '#048a81', side: '#05b384' },
+  { name: 'cyan',   main: '#00bbf9', top: '#90e0ef', bottom: '#0077b6', side: '#0096c7' },
+  { name: 'blue',   main: '#4361ee', top: '#8093f1', bottom: '#27348b', side: '#3a0ca3' },
+  { name: 'purple', main: '#b5179e', top: '#f72585', bottom: '#560bad', side: '#7209b7' }
+];
+
+// ブロック形状定義（本家登場ピース網羅）
+const SHAPES = [
+  [[1]], // 1x1
+  [[1, 1]], // 1x2
+  [[1], [1]], // 2x1
+  [[1, 1, 1]], // 1x3
+  [[1], [1], [1]], // 3x1
+  [[1, 1, 1, 1]], // 1x4
+  [[1], [1], [1], [1]], // 4x1
+  [[1, 1, 1, 1, 1]], // 1x5
+  [[1], [1], [1], [1], [1]], // 5x1
+  [[1, 1], [1, 1]], // 2x2
+  [[1, 1, 1], [1, 1, 1], [1, 1, 1]], // 3x3
+  [[1, 1, 1], [1, 1, 1]], // 2x3
+  [[1, 1], [1, 1], [1, 1]], // 3x2
+  // 小L字
+  [[1, 0], [1, 1]],
+  [[0, 1], [1, 1]],
+  [[1, 1], [1, 0]],
+  [[1, 1], [0, 1]],
+  // 大L字
+  [[1, 0, 0], [1, 0, 0], [1, 1, 1]],
+  [[0, 0, 1], [0, 0, 1], [1, 1, 1]],
+  [[1, 1, 1], [1, 0, 0], [1, 0, 0]],
+  [[1, 1, 1], [0, 0, 1], [0, 0, 1]],
+  // J/L テトリミノ
+  [[1, 0], [1, 0], [1, 1]],
+  [[0, 1], [0, 1], [1, 1]],
+  [[1, 1], [1, 0], [1, 0]],
+  [[1, 1], [0, 1], [0, 1]],
+  [[1, 1, 1], [1, 0, 0]],
+  [[1, 1, 1], [0, 0, 1]],
+  [[1, 0, 0], [1, 1, 1]],
+  [[0, 0, 1], [1, 1, 1]],
+  // T字
+  [[1, 1, 1], [0, 1, 0]],
+  [[0, 1, 0], [1, 1, 1]],
+  [[1, 0], [1, 1], [1, 0]],
+  [[0, 1], [1, 1], [0, 1]],
+  // Z/S字
+  [[1, 1, 0], [0, 1, 1]],
+  [[0, 1, 1], [1, 1, 0]],
+  [[1, 0], [1, 1], [0, 1]],
+  [[0, 1], [1, 1], [1, 0]],
+  // 斜め
+  [[1, 0], [0, 1]],
+  [[0, 1], [1, 0]],
+  [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  [[0, 0, 1], [0, 1, 0], [1, 0, 0]]
+];
+
+// ==========================================
+// 3. ゲーム状態変数
+// ==========================================
+let board = []; // 8x8: null or themeIndex
+let score = 0;
+let displayScore = 0;
+let bestScore = parseInt(localStorage.getItem('blockblast_best') || '0', 10);
+bestScoreEl.textContent = bestScore;
+
+let comboCount = 0; // 連続消去コンボ数
+let streakTurns = 0; // 消去なしターン猶予（本家は連続ターンでコンボ継続）
+let trayPieces = [null, null, null];
+let draggingPiece = null;
+let dragOffset = { x: 0, y: 0 };
+let pointerPos = { x: 0, y: 0 };
+let hoverCell = null; // { r, c }
+let previewClearRows = [];
+let previewClearCols = [];
+
+// エフェクト配列
+let particles = [];
+let floatingTexts = [];
+let lineBeams = [];
+let placedPopAnims = []; // { r, c, scale }
+let shakeTime = 0;
+let shakeIntensity = 0;
+let isGameOver = false;
+
+// ==========================================
+// 4. 初期化＆ピース生成
+// ==========================================
+function initGame() {
+  board = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+  score = 0;
+  displayScore = 0;
+  comboCount = 0;
+  streakTurns = 0;
+  particles = [];
+  floatingTexts = [];
+  lineBeams = [];
+  placedPopAnims = [];
+  isGameOver = false;
+  gameoverOverlay.style.display = 'none';
+  updateScoreUI();
+  spawnTrayPieces();
+}
+
+function spawnTrayPieces() {
+  for (let i = 0; i < 3; i++) {
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    const themeIdx = Math.floor(Math.random() * BLOCK_THEMES.length);
+    trayPieces[i] = {
+      index: i,
+      shape: shape,
+      themeIdx: themeIdx,
+      baseX: 68 + i * 122,
+      baseY: TRAY_Y,
+      scale: 0.56,
+      spawnAnim: 0
+    };
+  }
+  checkGameOver();
+}
+
+function updateScoreUI() {
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('blockblast_best', bestScore.toString());
+    bestScoreEl.textContent = bestScore;
+  }
+}
+
+// ==========================================
+// 5. 配置・消去・コンボ判定ロジック
+// ==========================================
+function canPlace(shape, startR, startC) {
+  for (let r = 0; r < shape.length; r++) {
+    for (let c = 0; c < shape[r].length; c++) {
+      if (shape[r][c]) {
+        const br = startR + r;
+        const bc = startC + c;
+        if (br < 0 || br >= GRID_SIZE || bc < 0 || bc >= GRID_SIZE) return false;
+        if (board[br][bc] !== null) return false;
+      }
+    }
+  }
+  return true;
+}
+
+function getPreviewClears(shape, startR, startC) {
+  const tempBoard = board.map(row => [...row]);
+  for (let r = 0; r < shape.length; r++) {
+    for (let c = 0; c < shape[r].length; c++) {
+      if (shape[r][c]) {
+        tempBoard[startR + r][startC + c] = 0;
+      }
+    }
+  }
+  const rows = [];
+  const cols = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    if (tempBoard[r].every(cell => cell !== null)) rows.push(r);
+  }
+  for (let c = 0; c < GRID_SIZE; c++) {
+    let full = true;
+    for (let r = 0; r < GRID_SIZE; r++) {
+      if (tempBoard[r][c] === null) { full = false; break; }
+    }
+    if (full) cols.push(c);
+  }
+  return { rows, cols };
+}
+
+function placePiece(piece, startR, startC) {
+  let blockCount = 0;
+  for (let r = 0; r < piece.shape.length; r++) {
+    for (let c = 0; c < piece.shape[r].length; c++) {
+      if (piece.shape[r][c]) {
+        board[startR + r][startC + c] = piece.themeIdx;
+        placedPopAnims.push({ r: startR + r, c: startC + c, t: 0 });
+        blockCount++;
+      }
+    }
+  }
+
+  playPlaceSound();
+  score += blockCount * 10;
+  trayPieces[piece.index] = null;
+
+  // 揃った行・列をチェック
+  const clearedRows = [];
+  const clearedCols = [];
+
+  for (let r = 0; r < GRID_SIZE; r++) {
+    if (board[r].every(cell => cell !== null)) clearedRows.push(r);
+  }
+  for (let c = 0; c < GRID_SIZE; c++) {
+    let full = true;
+    for (let r = 0; r < GRID_SIZE; r++) {
+      if (board[r][c] === null) { full = false; break; }
+    }
+    if (full) clearedCols.push(c);
+  }
+
+  const totalLines = clearedRows.length + clearedCols.length;
+
+  if (totalLines > 0) {
+    comboCount++;
+    streakTurns = 0;
+    executeClear(clearedRows, clearedCols, totalLines, comboCount, piece.themeIdx);
+  } else {
+    // 本家仕様：数ターン以内に次のラインを消せばコンボが維持される
+    streakTurns++;
+    if (streakTurns >= 3) {
+      comboCount = 0;
+    }
+  }
+
+  updateScoreUI();
+
+  if (trayPieces.every(p => p === null)) {
+    spawnTrayPieces();
+  } else {
+    checkGameOver();
+  }
+}
+
+function executeClear(rows, cols, totalLines, combo, triggerThemeIdx) {
+  playClearSound(totalLines, combo);
+
+  // スコア計算（同時消しボーナス＋コンボ倍率）
+  const lineBase = [0, 100, 300, 600, 1000, 1500, 2200];
+  const basePts = lineBase[Math.min(totalLines, lineBase.length - 1)] || totalLines * 400;
+  const gained = basePts * combo;
+  score += gained;
+
+  // 画面シェイク（複数消し・高コンボで強く揺れる）
+  shakeTime = 14 + totalLines * 3;
+  shakeIntensity = Math.min(3.5 + totalLines * 2.2 + combo * 0.8, 14);
+
+  const cellsToClear = new Set();
+
+  // 行ビーム＆対象セル収集
+  rows.forEach(r => {
+    lineBeams.push({
+      isRow: true,
+      index: r,
+      theme: BLOCK_THEMES[triggerThemeIdx],
+      alpha: 1.0
+    });
+    for (let c = 0; c < GRID_SIZE; c++) cellsToClear.add(`${r},${c}`);
+  });
+
+  // 列ビーム＆対象セル収集
+  cols.forEach(c => {
+    lineBeams.push({
+      isRow: false,
+      index: c,
+      theme: BLOCK_THEMES[triggerThemeIdx],
+      alpha: 1.0
+    });
+    for (let r = 0; r < GRID_SIZE; r++) cellsToClear.add(`${r},${c}`);
+  });
+
+  // ブロック粉砕パーティクル生成
+  let sumX = 0, sumY = 0, count = 0;
+  cellsToClear.forEach(key => {
+    const [r, c] = key.split(',').map(Number);
+    const tIdx = board[r][c];
+    const theme = BLOCK_THEMES[tIdx !== null ? tIdx : triggerThemeIdx];
+    const cx = BOARD_X + c * CELL_SIZE + CELL_SIZE / 2;
+    const cy = BOARD_Y + r * CELL_SIZE + CELL_SIZE / 2;
+    sumX += cx;
+    sumY += cy;
+    count++;
+
+    // 1ブロックあたり10個のキラキラ破片を生成
+    for (let i = 0; i < 10; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.8 + Math.random() * 5.5;
+      particles.push({
+        x: cx + (Math.random() - 0.5) * 16,
+        y: cy + (Math.random() - 0.5) * 16,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.5,
+        size: 4 + Math.random() * 6,
+        color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? theme.top : theme.main),
+        rot: Math.random() * Math.PI,
+        vRot: (Math.random() - 0.5) * 0.25,
+        life: 1.0,
+        decay: 0.022 + Math.random() * 0.015
+      });
+    }
+    board[r][c] = null;
+  });
+
+  const centerX = count > 0 ? sumX / count : BOARD_X + BOARD_PX / 2;
+  const centerY = count > 0 ? sumY / count : BOARD_Y + BOARD_PX / 2;
+
+  // 本家風ポップアップテキスト演出
+  if (combo >= 2) {
+    floatingTexts.push({
+      text: `COMBO x${combo}!`,
+      x: centerX,
+      y: centerY - 26,
+      color: '#ffd166',
+      stroke: '#b5179e',
+      size: Math.min(28 + combo * 2, 42),
+      vy: -1.1,
+      life: 1.25
+    });
+  }
+
+  const praiseWords = ['', '', 'GREAT!', 'AMAZING!', 'UNBELIEVABLE!', 'FANTASTIC!'];
+  if (totalLines >= 2) {
+    const word = praiseWords[Math.min(totalLines, praiseWords.length - 1)];
+    floatingTexts.push({
+      text: word,
+      x: BOARD_X + BOARD_PX / 2,
+      y: centerY + 6,
+      color: '#72efdd',
+      stroke: '#0077b6',
+      size: 30,
+      vy: -0.9,
+      life: 1.2
+    });
+  }
+
+  floatingTexts.push({
+    text: `+${gained}`,
+    x: centerX,
+    y: centerY + (totalLines >= 2 ? 36 : 10),
+    color: '#ffffff',
+    stroke: '#16203c',
+    size: 24,
+    vy: -1.3,
+    life: 1.05
+  });
+
+  // 全消し（パーフェクトクリア）判定
+  if (board.every(row => row.every(cell => cell === null))) {
+    score += 1000;
+    floatingTexts.push({
+      text: 'ALL CLEAR +1000!',
+      x: BOARD_X + BOARD_PX / 2,
+      y: BOARD_Y + BOARD_PX / 2,
+      color: '#ff8fa3',
+      stroke: '#560bad',
+      size: 28,
+      vy: -0.6,
+      life: 1.5
+    });
+  }
+}
+
+function checkGameOver() {
+  const activePieces = trayPieces.filter(p => p !== null);
+  if (activePieces.length === 0) return;
+
+  for (let p of activePieces) {
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (canPlace(p.shape, r, c)) {
+          return; // まだ置ける場所がある
+        }
+      }
+    }
+  }
+
+  // どこにも置けない場合はゲームオーバー
+  isGameOver = true;
+  playGameOverSound();
+  setTimeout(() => {
+    finalScoreVal.textContent = score;
+    newBestTag.textContent = `👑 BEST: ${bestScore}`;
+    gameoverOverlay.style.display = 'flex';
+  }, 550);
+}
+
+// ==========================================
+// 6. 描画関数（立体宝石ブロック＆エフェクト）
+// ==========================================
+function drawJewelBlock(x, y, size, theme, alpha = 1.0, glow = false) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  const pad = 1.5;
+  const bx = x + pad;
+  const by = y + pad;
+  const bs = size - pad * 2;
+  const bevel = bs * 0.16;
+  const radius = 5;
+
+  if (glow) {
+    ctx.shadowColor = theme.top;
+    ctx.shadowBlur = 14;
+  }
+
+  // ベース塗り
+  roundRect(ctx, bx, by, bs, bs, radius);
+  ctx.fillStyle = theme.main;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // 上部ハイライト（台形）
+  ctx.beginPath();
+  ctx.moveTo(bx + 2, by + 2);
+  ctx.lineTo(bx + bs - 2, by + 2);
+  ctx.lineTo(bx + bs - bevel, by + bevel);
+  ctx.lineTo(bx + bevel, by + bevel);
+  ctx.closePath();
+  ctx.fillStyle = theme.top;
+  ctx.fill();
+
+  // 下部シャドウ（台形）
+  ctx.beginPath();
+  ctx.moveTo(bx + bevel, by + bs - bevel);
+  ctx.lineTo(bx + bs - bevel, by + bs - bevel);
+  ctx.lineTo(bx + bs - 2, by + bs - 2);
+  ctx.lineTo(bx + 2, by + bs - 2);
+  ctx.closePath();
+  ctx.fillStyle = theme.bottom;
+  ctx.fill();
+
+  // 左右側面シェード
+  ctx.beginPath();
+  ctx.moveTo(bx + 2, by + 2);
+  ctx.lineTo(bx + bevel, by + bevel);
+  ctx.lineTo(bx + bevel, by + bs - bevel);
+  ctx.lineTo(bx + 2, by + bs - 2);
+  ctx.closePath();
+  ctx.fillStyle = theme.side;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(bx + bs - 2, by + 2);
+  ctx.lineTo(bx + bs - bevel, by + bevel);
+  ctx.lineTo(bx + bs - bevel, by + bs - bevel);
+  ctx.lineTo(bx + bs - 2, by + bs - 2);
+  ctx.closePath();
+  ctx.fillStyle = theme.side;
+  ctx.fill();
+
+  // 中央のツヤ光沢
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.fillRect(bx + bevel + 2, by + bevel + 2, (bs - bevel * 2) * 0.45, (bs - bevel * 2) * 0.35);
+
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // スコアのカウントアップアニメーション
+  if (displayScore < score) {
+    const diff = score - displayScore;
+    displayScore += Math.ceil(diff * 0.22);
+    currentScoreEl.textContent = displayScore;
+    currentScoreEl.style.transform = 'scale(1.08)';
+  } else {
+    currentScoreEl.style.transform = 'scale(1)';
+  }
+
+  ctx.save();
+  // 画面シェイク適用
+  if (shakeTime > 0) {
+    const dx = (Math.random() - 0.5) * shakeIntensity;
+    const dy = (Math.random() - 0.5) * shakeIntensity;
+    ctx.translate(dx, dy);
+    shakeTime--;
+    shakeIntensity *= 0.9;
+  }
+
+  // 1. ボード背景枠
+  roundRect(ctx, BOARD_X - 8, BOARD_Y - 8, BOARD_PX + 16, BOARD_PX + 16, 16);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#334155';
+  ctx.stroke();
+
+  // 2. 8x8 マス目描画
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const cx = BOARD_X + c * CELL_SIZE;
+      const cy = BOARD_Y + r * CELL_SIZE;
+      roundRect(ctx, cx + 2, cy + 2, CELL_SIZE - 4, CELL_SIZE - 4, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+    }
+  }
+
+  // 3. 消去予定ラインのハイライト予告（本家重要エフェクト）
+  if (draggingPiece && hoverCell && (previewClearRows.length > 0 || previewClearCols.length > 0)) {
+    const pTheme = BLOCK_THEMES[draggingPiece.themeIdx];
+    ctx.save();
+    ctx.fillStyle = pTheme.top;
+    ctx.globalAlpha = 0.28 + 0.1 * Math.sin(Date.now() * 0.015);
+    previewClearRows.forEach(r => {
+      roundRect(ctx, BOARD_X, BOARD_Y + r * CELL_SIZE, BOARD_PX, CELL_SIZE, 8);
+      ctx.fill();
+    });
+    previewClearCols.forEach(c => {
+      roundRect(ctx, BOARD_X + c * CELL_SIZE, BOARD_Y, CELL_SIZE, BOARD_PX, 8);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  // 4. ボード上の配置済みブロック描画
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const tIdx = board[r][c];
+      if (tIdx !== null) {
+        const isAboutToClear = previewClearRows.includes(r) || previewClearCols.includes(c);
+        const theme = isAboutToClear ? BLOCK_THEMES[draggingPiece.themeIdx] : BLOCK_THEMES[tIdx];
+
+        // 配置直後のポップアニメーション計算
+        let popScale = 1.0;
+        const popIdx = placedPopAnims.findIndex(p => p.r === r && p.c === c);
+        if (popIdx !== -1) {
+          placedPopAnims[popIdx].t += 0.18;
+          popScale = 1 + Math.sin(placedPopAnims[popIdx].t * Math.PI) * 0.16;
+          if (placedPopAnims[popIdx].t >= 1) placedPopAnims.splice(popIdx, 1);
+        }
+
+        const cx = BOARD_X + c * CELL_SIZE;
+        const cy = BOARD_Y + r * CELL_SIZE;
+        if (popScale !== 1.0) {
+          ctx.save();
+          ctx.translate(cx + CELL_SIZE / 2, cy + CELL_SIZE / 2);
+          ctx.scale(popScale, popScale);
+          drawJewelBlock(-CELL_SIZE / 2, -CELL_SIZE / 2, CELL_SIZE, theme, 1.0, isAboutToClear);
+          ctx.restore();
+        } else {
+          drawJewelBlock(cx, cy, CELL_SIZE, theme, 1.0, isAboutToClear);
+        }
+      }
+    }
+  }
+
+  // 5. ドロップ位置のゴースト（半透明プレビュー）描画
+  if (draggingPiece && hoverCell) {
+    const theme = BLOCK_THEMES[draggingPiece.themeIdx];
+    for (let r = 0; r < draggingPiece.shape.length; r++) {
+      for (let c = 0; c < draggingPiece.shape[r].length; c++) {
+        if (draggingPiece.shape[r][c]) {
+          const gx = BOARD_X + (hoverCell.c + c) * CELL_SIZE;
+          const gy = BOARD_Y + (hoverCell.r + r) * CELL_SIZE;
+          drawJewelBlock(gx, gy, CELL_SIZE, theme, 0.36, false);
+        }
+      }
+    }
+  }
+
+  // 6. ライン消去フラッシュビーム描画
+  for (let i = lineBeams.length - 1; i >= 0; i--) {
+    const b = lineBeams[i];
+    ctx.save();
+    ctx.globalAlpha = b.alpha;
+    ctx.shadowColor = b.theme.top;
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ffffff';
+    if (b.isRow) {
+      const by = BOARD_Y + b.index * CELL_SIZE + (CELL_SIZE * (1 - b.alpha)) / 2;
+      ctx.fillRect(BOARD_X, by, BOARD_PX, CELL_SIZE * b.alpha);
+    } else {
+      const bx = BOARD_X + b.index * CELL_SIZE + (CELL_SIZE * (1 - b.alpha)) / 2;
+      ctx.fillRect(bx, BOARD_Y, CELL_SIZE * b.alpha, BOARD_PX);
+    }
+    ctx.restore();
+    b.alpha -= 0.065;
+    if (b.alpha <= 0) lineBeams.splice(i, 1);
+  }
+
+  // 7. 下部トレイの待機ピース描画
+  for (let i = 0; i < 3; i++) {
+    const p = trayPieces[i];
+    if (!p || p === draggingPiece) continue;
+
+    if (p.spawnAnim < 1) p.spawnAnim = Math.min(1, p.spawnAnim + 0.1);
+    const curScale = p.scale * p.spawnAnim;
+    const cellSz = CELL_SIZE * curScale;
+    const rows = p.shape.length;
+    const cols = p.shape[0].length;
+    const startX = p.baseX - (cols * cellSz) / 2;
+    const startY = p.baseY - (rows * cellSz) / 2;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (p.shape[r][c]) {
+          drawJewelBlock(
+            startX + c * cellSz,
+            startY + r * cellSz,
+            cellSz,
+            BLOCK_THEMES[p.themeIdx],
+            1.0,
+            false
+          );
+        }
+      }
+    }
+  }
+
+  // 8. ドラッグ中のピース描画（指の上に浮かせる）
+  if (draggingPiece) {
+    const rows = draggingPiece.shape.length;
+    const cols = draggingPiece.shape[0].length;
+    const drawX = pointerPos.x - (cols * CELL_SIZE) / 2;
+    const drawY = pointerPos.y - (rows * CELL_SIZE) / 2 - 58; // 指で隠れないよう上にオフセット
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (draggingPiece.shape[r][c]) {
+          drawJewelBlock(
+            drawX + c * CELL_SIZE,
+            drawY + r * CELL_SIZE,
+            CELL_SIZE,
+            BLOCK_THEMES[draggingPiece.themeIdx],
+            0.95,
+            true
+          );
+        }
+      }
+    }
+  }
+
+  // 9. 粉砕パーティクル描画
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life);
+    ctx.translate(pt.x, pt.y);
+    ctx.rotate(pt.rot);
+    ctx.fillStyle = pt.color;
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size);
+    ctx.restore();
+
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.vy += 0.22; // 重力
+    pt.rot += pt.vRot;
+    pt.life -= pt.decay;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+
+  // 10. コンボ・スコアポップアップ文字描画
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, ft.life);
+    ctx.font = `900 ${ft.size}px 'Segoe UI', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = ft.stroke;
+    ctx.strokeText(ft.text, ft.x, ft.y);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+
+    ft.y += ft.vy;
+    ft.life -= 0.022;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+
+// ==========================================
+// 7. タッチ＆マウス操作ハンドラ
+// ==========================================
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (isGameOver) return;
+  initAudio();
+  const pos = getCanvasCoords(e);
+  pointerPos = pos;
+
+  // トレイ付近のピースを判定（当たり判定を広めにとって操作性向上）
+  if (pos.y > 395) {
+    let closest = null;
+    let minDist = 75;
+    for (let p of trayPieces) {
+      if (!p) continue;
+      const d = Math.hypot(pos.x - p.baseX, pos.y - p.baseY);
+      if (d < minDist) {
+        minDist = d;
+        closest = p;
+      }
+    }
+    if (closest) {
+      draggingPiece = closest;
+      playPickupSound();
+      updateHoverCell();
+    }
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!draggingPiece) return;
+  pointerPos = getCanvasCoords(e);
+  updateHoverCell();
+});
+
+window.addEventListener('pointerup', () => {
+  if (!draggingPiece) return;
+  if (hoverCell) {
+    placePiece(draggingPiece, hoverCell.r, hoverCell.c);
+  }
+  draggingPiece = null;
+  hoverCell = null;
+  previewClearRows = [];
+  previewClearCols = [];
+});
+
+function updateHoverCell() {
+  if (!draggingPiece) return;
+  const rows = draggingPiece.shape.length;
+  const cols = draggingPiece.shape[0].length;
+  const drawX = pointerPos.x - (cols * CELL_SIZE) / 2;
+  const drawY = pointerPos.y - (rows * CELL_SIZE) / 2 - 58;
+
+  const targetC = Math.round((drawX - BOARD_X) / CELL_SIZE);
+  const targetR = Math.round((drawY - BOARD_Y) / CELL_SIZE);
+
+  if (canPlace(draggingPiece.shape, targetR, targetC)) {
+    hoverCell = { r: targetR, c: targetC };
+    const preview = getPreviewClears(draggingPiece.shape, targetR, targetC);
+    previewClearRows = preview.rows;
+    previewClearCols = preview.cols;
+  } else {
+    hoverCell = null;
+    previewClearRows = [];
+    previewClearCols = [];
+  }
+}
+
+retryBtn.onclick = initGame;
+
+// ゲーム開始
+initGame();
+draw();
+</script>
+
+</body>
+</html>
